@@ -41,3 +41,4 @@ backend/storage/
 
 # dev: ignore local patches
 *.patch
+backend/.pytest_suas.db

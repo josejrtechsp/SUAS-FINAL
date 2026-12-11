@@ -105,6 +105,8 @@ def _importar_models() -> None:
         "app.models.documento_emitido",
         "app.models.documento_config",
         "app.models.documento_sequencia",        "app.models.suas_encaminhamento",
+        # ✅ Alertas recebidos da Educação (aluno faltoso -> CRAS)
+        "app.models.educacao_alerta",
 
 ]
 

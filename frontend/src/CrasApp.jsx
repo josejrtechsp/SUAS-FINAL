@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState , useRef, useLayoutEffect} from "re
 import { API_BASE } from "./config.js";
 import "./cras_ui_v2.css";
 import "./cras_actions_apple.css";
+import "./cras_mobile.css";
 
 import CrasSidebarNav from "./components/CrasSidebarNav.jsx";
 
@@ -22,6 +23,7 @@ import TelaCrasRelatorios from "./TelaCrasRelatorios.jsx";
 import TelaCrasTarefas from "./TelaCrasTarefas.jsx";
 import TelaCrasDocumentos from "./TelaCrasDocumentos.jsx";
 import TelaCrasAutomacoes from "./TelaCrasAutomacoes.jsx";
+import TelaCrasEducacao from "./TelaCrasEducacao.jsx";
 
 export default function CrasApp({ usuarioLogado }) {
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem("cras_active_tab") || "inicio");
@@ -31,6 +33,8 @@ export default function CrasApp({ usuarioLogado }) {
 
   // Notificações simples (badge no tab)
   const [tarefasResumo, setTarefasResumo] = useState(null);
+  // Alertas da Educação ainda não abertos (número no menu)
+  const [educacaoNovos, setEducacaoNovos] = useState(0);
 
   const [municipios, setMunicipios] = useState([]);
   const [unidades, setUnidades] = useState([]);
@@ -103,6 +107,24 @@ export default function CrasApp({ usuarioLogado }) {
     })();
   }, [municipioAtivoId]);
 
+  async function loadEducacaoNovos() {
+    try {
+      const qs = new URLSearchParams();
+      if (municipioAtivoId) qs.set("municipio_id", String(municipioAtivoId));
+      const r = await apiFetch(`${API_BASE}/cras/educacao/alertas?status=novo&${qs.toString()}`);
+      if (!r.ok) return setEducacaoNovos(0);
+      const j = await r.json();
+      setEducacaoNovos(Number(j?.contagem?.novo || 0));
+    } catch {
+      setEducacaoNovos(0);
+    }
+  }
+
+  useEffect(() => {
+    loadEducacaoNovos();
+    // eslint-disable-next-line
+  }, [municipioAtivoId]);
+
   useEffect(() => {
     loadTarefasResumo();
     // eslint-disable-next-line
@@ -146,6 +168,7 @@ export default function CrasApp({ usuarioLogado }) {
           { key: "paif", label: "Triagem + PAIF", icon: "clipboard" },
           { key: "casos", label: "Casos", icon: "cases" },
           { key: "encaminhamentos", label: "Encaminhamentos", icon: "send" },
+          { key: "educacao", label: "Educação", icon: "school", badge: educacaoNovos || null },
           { key: "tarefas", label: "Tarefas", icon: "tasks", badge: badgeTarefas || null },
         ],
       },
@@ -168,7 +191,7 @@ export default function CrasApp({ usuarioLogado }) {
         ],
       },
     ];
-  }, [tarefasResumo]);
+  }, [tarefasResumo, educacaoNovos]);
 
   const TAB_META = useMemo(() => ({
     inicio: {
@@ -190,6 +213,11 @@ export default function CrasApp({ usuarioLogado }) {
       title: "Encaminhamentos",
       subtitle: "Fluxo CRAS/CREAS/PopRua: envio, recebimento e prazos.",
       chips: ["Filtros","Novo","Sem devolutiva","Encaminhamento SUAS","Todos"] /* ENC_CHIPS_V1 */,
+    },
+    educacao: {
+      title: "Alertas da Educação",
+      subtitle: "Alunos com muitas faltas que as escolas encaminharam ao CRAS. Ligue para o responsável e registre o andamento.",
+      chips: [],
     },
     casos: {
       title: "Casos",
@@ -316,6 +344,12 @@ ficha: [
       { key: "assinaturas", label: "Assinaturas" },
       { key: "historico", label: "Histórico" },
     ],
+    educacao: [
+      { key: "novo", label: "Novos" },
+      { key: "em_atendimento", label: "Em atendimento" },
+      { key: "concluido", label: "Concluídos" },
+      { key: "todos", label: "Todos" },
+    ],
     relatorios: [
       { key: "painel", label: "Painel" },
       { key: "exportar", label: "Exportar" },
@@ -328,6 +362,7 @@ ficha: [
     paif: "fila",
     cadunico: "precadastro",
     encaminhamentos: "suas",
+    educacao: "novo",
     tarefas: "por_tecnico",
     cadastros: "pessoas",
     scfv: "chamada",
@@ -847,7 +882,22 @@ ficha: {
             />
           </ErrorBoundary>
         );
-case "casos":
+      case "educacao":
+        return (
+          <ErrorBoundary label="CRAS · Alertas da Educação">
+            <TelaCrasEducacao
+              apiBase={API_BASE}
+              apiFetch={apiFetch}
+              usuarioLogado={usuarioLogado}
+              municipioId={municipioAtivoId || null}
+              view={activeSubtab || "novo"}
+              onSetView={setActiveSubtab}
+              onChanged={loadEducacaoNovos}
+            />
+          </ErrorBoundary>
+        );
+
+      case "casos":
         return (
           <ErrorBoundary label="CRAS · Casos">
             <TelaCrasCasos

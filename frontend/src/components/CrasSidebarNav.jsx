@@ -1,10 +1,18 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 
 function Icon({ name }) {
   const common = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", xmlns: "http://www.w3.org/2000/svg" };
   const stroke = { stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" };
 
   switch (name) {
+    case "school":
+      return (
+        <svg {...common}>
+          <path {...stroke} d="M2 9l10-5 10 5-10 5-10-5Z" />
+          <path {...stroke} d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5" />
+          <path {...stroke} d="M22 9v6" />
+        </svg>
+      );
     case "home":
       return (
         <svg {...common}>
@@ -128,6 +136,15 @@ export default function CrasSidebarNav({
   municipioNome = "Município",
   unidadeNome = "CRAS",
 }) {
+  // No celular o menu vira faixa que rola para o lado: deixa a aba atual sempre à vista.
+  const navRef = useRef(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    const ativo = nav && nav.querySelector(".cras-sidebar-v2-item.is-active");
+    if (!nav || !ativo || nav.scrollWidth <= nav.clientWidth + 2) return;
+    nav.scrollLeft = Math.max(0, ativo.offsetLeft - nav.offsetLeft - 12);
+  }, [activeKey]);
+
   const flat = useMemo(() => {
     const items = [];
     (groups || []).forEach((g) => (g.items || []).forEach((it) => items.push({ ...it, group: g.title })));
@@ -173,7 +190,7 @@ export default function CrasSidebarNav({
         />
       ) : null}
 
-      <nav className="cras-sidebar-v2-nav" aria-label="Navegação CRAS">
+      <nav ref={navRef} className="cras-sidebar-v2-nav" aria-label="Navegação CRAS">
         {(filteredGroups || []).map((g) => (
           <div key={g.title} className="cras-sidebar-v2-group">
             {!collapsed ? <div className="cras-sidebar-v2-group-title">{g.title}</div> : null}
