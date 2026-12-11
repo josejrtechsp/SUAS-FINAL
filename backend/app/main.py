@@ -98,6 +98,8 @@ except Exception:
     ia_router = None
 
 from app.routers.gestao import router as gestao_router
+# Integração Educação -> CRAS (alerta de aluno faltoso)
+from app.routers.integracao_educacao import router as integracao_educacao_router
 
 try:
     from app.routers.cras_pes import router as cras_pes_router  # type: ignore
@@ -292,3 +294,4 @@ if suas_encaminhamentos_router:
     app.include_router(suas_encaminhamentos_router)
 
 app.include_router(gestao_router)
+app.include_router(integracao_educacao_router)
