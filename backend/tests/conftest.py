@@ -11,7 +11,8 @@ import pytest
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
-os.environ.setdefault("POPRUA_DATABASE_URL", "sqlite:///" + str(BACKEND / ".pytest_suas.db"))
+# Sempre um banco só de teste: nunca usa o banco de verdade, mesmo se a variável estiver definida.
+os.environ["POPRUA_DATABASE_URL"] = "sqlite:///" + str(BACKEND / ".pytest_suas.db")
 os.environ["SUAS_INTEGRACAO_EDUCACAO_CHAVE"] = "chave-de-teste-ficticia-1234567890"
 
 

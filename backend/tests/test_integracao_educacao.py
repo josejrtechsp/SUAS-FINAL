@@ -134,3 +134,29 @@ def test_andamento_fica_no_historico(sessao):
     assert "recebido" in tipos and "em_atendimento" in tipos
     detalhe = cliente.get(f"/cras/educacao/alertas/{aid}", headers=tec).json()
     assert detalhe["eventos"][0]["por_nome"] == "Pessoa tecnico"
+
+
+def test_entrega_simultanea_nao_da_erro(sessao, monkeypatch):
+    """Se outra entrega gravou entre a checagem e a gravação, responde como repetido (não 500)."""
+    _municipio(sessao, "Cidade Um", "9900001")
+    h = {"X-Chave-Integracao": CHAVE}
+    primeiro = cliente.post(URL, json=_pacote(encaminhamento_id=77), headers=h).json()
+
+    from sqlmodel.orm import session as sessao_mod
+    original = sessao_mod.Session.exec
+    chamadas = {"n": 0}
+
+    def exec_falso(self, consulta, *a, **k):
+        texto = str(consulta)
+        if "educacao_alerta" in texto and "encaminhamento_origem_id" in texto and chamadas["n"] == 0:
+            chamadas["n"] += 1
+            class Vazio:
+                def first(self_inner):
+                    return None
+            return Vazio()  # simula: a checagem não viu o alerta que a outra entrega gravou
+        return original(self, consulta, *a, **k)
+
+    monkeypatch.setattr(sessao_mod.Session, "exec", exec_falso)
+    r = cliente.post(URL, json=_pacote(encaminhamento_id=77), headers=h)
+    assert r.status_code == 200
+    assert r.json()["protocolo"] == primeiro["protocolo"] and r.json()["repetido"] is True

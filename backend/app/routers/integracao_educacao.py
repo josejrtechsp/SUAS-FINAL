@@ -23,6 +23,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, func, select
 
 from app.core.auth import get_current_user, normalizar_perfil, pode_acesso_global
@@ -160,18 +161,24 @@ def receber_alerta(
 
     origem = (dados.origem or "educacao").strip().lower() or "educacao"
 
-    existente = session.exec(
-        select(EducacaoAlerta).where(
-            EducacaoAlerta.municipio_id == municipio.id,
-            EducacaoAlerta.origem == origem,
-            EducacaoAlerta.encaminhamento_origem_id == dados.encaminhamento_id,
-        )
-    ).first()
-    if existente:
+    def _ja_existe() -> Optional[EducacaoAlerta]:
+        return session.exec(
+            select(EducacaoAlerta).where(
+                EducacaoAlerta.municipio_id == municipio.id,
+                EducacaoAlerta.origem == origem,
+                EducacaoAlerta.encaminhamento_origem_id == dados.encaminhamento_id,
+            )
+        ).first()
+
+    def _resposta_repetido(existente: EducacaoAlerta) -> Dict[str, Any]:
         _evento(session, existente.id, "reenviado", "A Educação enviou de novo o mesmo encaminhamento.", "Sistema da Educação")
         session.commit()
         response.status_code = 200
         return {"protocolo": _protocolo(existente), "id": existente.id, "repetido": True}
+
+    existente = _ja_existe()
+    if existente:
+        return _resposta_repetido(existente)
 
     alerta = EducacaoAlerta(
         municipio_id=int(municipio.id),
@@ -194,7 +201,15 @@ def receber_alerta(
         atualizado_em=_agora(),
     )
     session.add(alerta)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        # Duas entregas do mesmo encaminhamento ao mesmo tempo: a outra gravou primeiro.
+        session.rollback()
+        existente = _ja_existe()
+        if not existente:
+            raise
+        return _resposta_repetido(existente)
     session.refresh(alerta)
     _evento(session, alerta.id, "recebido", f"Encaminhado por {alerta.encaminhado_por or 'escola'}.", "Sistema da Educação")
     session.commit()
