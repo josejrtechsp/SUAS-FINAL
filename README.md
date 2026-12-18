@@ -1,3 +1,5 @@
+> **Repositório congelado (18/12/2026).** Por decisão do dono do projeto, o Pública Pro passou a ter uma base única: o repositório privado `josejrtechsp/idealtecnologia`. Este repositório não recebe mais mudanças; ele fica só para consulta.
+
 # Ferramentas CLI — Gestão (Secretário)
 
 Scripts para executar tarefas do módulo **Gestão** (dashboard do secretário) 100% pelo terminal.
